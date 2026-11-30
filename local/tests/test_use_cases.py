@@ -168,6 +168,30 @@ def test_open_tasks_by_period_company_and_project(deps, project, clock):
     assert len(list_tasks(deps, OWNER, {"state": "all", "project_id": project["id"]})["tasks"]) == 3
 
 
+@pytest.mark.parametrize("status", ["WAITING", "PAUSED"])
+def test_waiting_and_paused_are_open_tasks(deps, project, clock, status):
+    task = create_task(deps, OWNER, project["id"], {"name": "x", "status": status, "started_at": "2026-11-18T09:00"})
+    assert (task["status"], task["finished_at"]) == (status, None)
+    assert [t["name"] for t in list_tasks(deps, OWNER, {"from": "2026-11-16", "to": "2026-11-22"})["tasks"]] == ["x"]
+    assert list_projects(deps, OWNER, {})[0]["open_tasks"] == 1
+    # still takes time, and concluding it makes it DONE
+    task = add_task_time(deps, OWNER, project["id"], task["id"], {"minutes": 60})
+    assert task["status"] == status
+    clock.now = "2026-11-21T16:30"
+    task = add_task_time(deps, OWNER, project["id"], task["id"], {"minutes": 30, "finish": True})
+    assert (task["status"], task["minutes"], task["finished_at"]) == ("DONE", 90, "2026-11-21T16:30")
+
+
+def test_switching_between_open_statuses_keeps_it_open(deps, project):
+    task = create_task(deps, OWNER, project["id"], {"name": "x"})
+    for status in ("WAITING", "PAUSED", "DOING"):
+        task = update_task(deps, OWNER, project["id"], task["id"], {"status": status})
+        assert (task["status"], task["finished_at"], task["value_cents"]) == (status, None, 0)
+    done_task = done(deps, project, "y", status="DONE")
+    task = update_task(deps, OWNER, project["id"], done_task["id"], {"status": "PAUSED"})   # reopened as paused
+    assert (task["status"], task["finished_at"], task["value_cents"]) == ("PAUSED", None, 0)
+
+
 # ------------------------------------------------------------------ billing and payments
 def test_billing_marks_not_paid_and_compares_received(deps, project):
     create_rule(deps, OWNER, project["id"], hourly(starts_at="2026-11-12T00:00", hourly_cents=6000,

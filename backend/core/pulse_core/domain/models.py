@@ -22,7 +22,9 @@ CURRENCIES = ("BRL", "USD", "EUR")
 RULE_KINDS = ("hourly", "fixed")        # paid by the hour, or a fixed amount per task
 
 DOING, DONE, APPROVED, REJECTED = "DOING", "DONE", "APPROVED", "REJECTED"
-STATUSES = (DOING, DONE, APPROVED, REJECTED)
+WAITING, PAUSED = "WAITING", "PAUSED"
+STATUSES = (DOING, WAITING, PAUSED, DONE, APPROVED, REJECTED)
+OPEN = (DOING, WAITING, PAUSED)                      # not concluded: no finish moment, still open for time
 FINISHED = (DONE, APPROVED, REJECTED)   # concluded: they have a finish moment and can be billed
 
 PAID, NOT_PAID = "paid", "not_paid"     # Task.billing after a payment; "" = not billed yet
@@ -435,7 +437,7 @@ class Task:
             finished_at = moment(payload["finished_at"], "Término", required=False)
         else:
             finished_at = self.finished_at
-        if status == DOING:
+        if status in OPEN:
             finished_at = None
         elif finished_at is None:
             finished_at = now                       # concluded now
@@ -468,7 +470,7 @@ class Task:
             end = finished_at or now
             if end < self.started_at:
                 raise ValidationError("Término não pode ser antes do início")
-            task = replace(task, status=DONE if self.status == DOING else self.status, finished_at=end)
+            task = replace(task, status=DONE if self.status in OPEN else self.status, finished_at=end)
         return task
 
     def to_dict(self) -> dict[str, Any]:
