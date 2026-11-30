@@ -3,7 +3,7 @@
 import * as api from "../api.js";
 import { N_, t } from "../i18n.js";
 import type { Project, Status, Task } from "../types.js";
-import { STATUS_LABELS } from "../types.js";
+import { OPEN_STATUSES, STATUS_LABELS } from "../types.js";
 import {
   actionsMenu, confirmAction, errorMessage, field, formatDate, formatHours, formatMinutes, formatMoney, formDialog,
   h, loading, notify, nowLocal, render, toMinutes, whileDisabled,
@@ -79,7 +79,7 @@ export async function mount(area: HTMLElement): Promise<void> {
         } catch (error) { notify(errorMessage(error), true); }
       });
     });
-    const open = task.status === "DOING";
+    const open = OPEN_STATUSES.includes(task.status);
     return h("li", { className: "list-item", "data-task": task.name },
       h("div", { className: "list-main" },
         h("div", { className: "list-title" },
@@ -97,6 +97,9 @@ export async function mount(area: HTMLElement): Promise<void> {
           h("button", { className: "primary small", onclick: () => finishDialog(task, load) }, t("Concluir")))),
       actionsMenu(task.name, [
         { text: t("Editar"), onclick: () => taskForm(projects, task, load) },
+        task.status !== "DOING" && open && { text: t("Retomar"), onclick: () => setStatus(task, "DOING") },
+        task.status !== "WAITING" && open && { text: t("Aguardando"), onclick: () => setStatus(task, "WAITING") },
+        task.status !== "PAUSED" && open && { text: t("Pausar"), onclick: () => setStatus(task, "PAUSED") },
         task.status === "DONE" && { text: t("Aprovar"), onclick: () => setStatus(task, "APPROVED") },
         task.status === "DONE" && { text: t("Rejeitar"), onclick: () => setStatus(task, "REJECTED") },
         !open && !task.billing && { text: t("Reabrir"), onclick: () => setStatus(task, "DOING") },
@@ -159,7 +162,7 @@ export function taskForm(projects: Project[], task: Task | null, done: () => Pro
   const finished = h("input", { id: "t-finished", type: "datetime-local", value: task?.finished_at || nowLocal() });
   const concludedFields = h("div", {}, field(task ? t("Tempo total") : t("Tempo trabalhado"), minutes, TIME_HINT()),
     field(t("Término"), finished));
-  const drawStatus = () => { concludedFields.hidden = status.value === "DOING" && !task?.minutes; };
+  const drawStatus = () => { concludedFields.hidden = OPEN_STATUSES.includes(status.value as Status) && !task?.minutes; };
   status.addEventListener("change", drawStatus);
   drawStatus();
   const billed = Boolean(task?.billing);
@@ -183,7 +186,7 @@ export function taskForm(projects: Project[], task: Task | null, done: () => Pro
       const spent = minutes.value.trim() ? toMinutes(minutes.value) : 0;
       if (spent == null) throw new Error(BAD_TIME());
       body.minutes = spent;
-      if (status.value !== "DOING") body.finished_at = finished.value;
+      if (!OPEN_STATUSES.includes(status.value as Status)) body.finished_at = finished.value;
     }
     if (task) await api.tasks.update(task.project_id, task.id, body);
     else await api.tasks.create(project.value, body);

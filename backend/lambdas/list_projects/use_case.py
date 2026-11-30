@@ -6,14 +6,14 @@ from collections import Counter
 from typing import Any, Mapping
 
 from pulse_core.application import companies as user_companies, now, project_view
-from pulse_core.domain.models import DOING
+from pulse_core.domain.models import OPEN
 from pulse_core.ports import Dependencies
 
 
 def list_projects(deps: Dependencies, owner: str, query: Mapping[str, str]) -> list[dict[str, Any]]:
     companies = {c.id: c for c in user_companies(deps, owner)}
     wanted = query.get("company_id")
-    open_tasks = Counter(t.project_id for t in deps.repo.list_tasks(owner) if t.status == DOING)
+    open_tasks = Counter(t.project_id for t in deps.repo.list_tasks(owner) if t.status in OPEN)
     at = now()
     projects = [p for p in deps.repo.list_projects(owner) if not wanted or p.company_id == wanted]
     views = [{**project_view(p, companies.get(p.company_id), at), "open_tasks": open_tasks[p.id]} for p in projects]
