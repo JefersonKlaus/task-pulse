@@ -1,14 +1,16 @@
 // What the API answers (backend/core/pulse_core/application.py). Money in integer cents, moments as
 // "YYYY-MM-DDTHH:MM" (Brasília), days as "YYYY-MM-DD".
 
-export type Status = "DOING" | "DONE" | "APPROVED" | "REJECTED";
+export type Status = "DOING" | "WAITING" | "PAUSED" | "DONE" | "APPROVED" | "REJECTED";
+/** Not concluded yet: still open for time (same as the backend OPEN). */
+export const OPEN_STATUSES: Status[] = ["DOING", "WAITING", "PAUSED"];
 export type Billing = "" | "paid" | "not_paid";
 
 import { N_ } from "./i18n.js";
 
 /** In Portuguese: show them with t(STATUS_LABELS[status]). */
 export const STATUS_LABELS: Record<Status, string> = {
-  DOING: N_("Fazendo"), DONE: N_("Concluída"), APPROVED: N_("Aprovada"), REJECTED: N_("Rejeitada"),
+  DOING: N_("Fazendo"), WAITING: N_("Aguardando"), PAUSED: N_("Pausado"), DONE: N_("Concluída"), APPROVED: N_("Aprovada"), REJECTED: N_("Rejeitada"),
 };
 
 /** `known`: a well-known company, the same for everyone (backend domain/catalog.py); nobody edits it. */

@@ -9,11 +9,14 @@ The texts used in the selectors ("Entrar", "Salvar", ...) are the app's labels, 
 import json
 import re
 import threading
-from datetime import date, timedelta
+from datetime import datetime, timedelta, timezone
 
 from playwright.sync_api import expect, sync_playwright
 
 import server as local_server
+
+# The app's days are Brasília's (UTC-3), not the machine's: a runner in UTC is already on the next day at night.
+TODAY = datetime.now(timezone(timedelta(hours=-3))).date()
 
 
 def url_of(server):
@@ -86,7 +89,7 @@ def run():
     server = local_server.start(0, require_login=True)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     errors = []
-    month = date.today().strftime("%Y-%m")
+    month = TODAY.strftime("%Y-%m")
     with sync_playwright() as p:
         browser = p.chromium.launch()
         page = browser.new_page(locale="pt-BR")             # a browser in Portuguese still opens in English
@@ -166,7 +169,7 @@ def run():
         row.locator("input[aria-label='Nome do prazo']").fill("Entrega final")
         row.locator("select.deadline-kind").select_option("date")
         expect(row.locator("select[aria-label='Dia da semana']")).to_be_hidden()
-        row.locator("input[type=date]").fill((date.today() + timedelta(days=30)).isoformat())
+        row.locator("input[type=date]").fill((TODAY + timedelta(days=30)).isoformat())
         page.click("dialog >> text=Salvar")
         expect(page.locator("#company-projects [data-project]")).to_have_count(2)   # one company, many projects
         expect(page.locator("#company-projects [data-project='Portal'] .next-deadline")).to_contain_text("Pacote semanal")

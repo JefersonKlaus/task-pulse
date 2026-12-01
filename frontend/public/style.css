@@ -225,6 +225,8 @@ fieldset.choices legend { padding: 0; margin-bottom: 6px; font-size: .85rem; fon
   color: var(--neutral); background: var(--neutral-light); }
 .badge.DOING { color: var(--brand-dark); background: var(--brand-light); }
 .badge.DOING::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--brand); }
+.badge.WAITING { color: var(--danger); background: var(--warn-light); box-shadow: inset 0 0 0 1px var(--danger); }
+.badge.PAUSED { color: var(--muted); background: none; box-shadow: inset 0 0 0 1px var(--border-strong); }
 .badge.DONE { color: var(--neutral); background: var(--neutral-light); }
 .badge.APPROVED { color: var(--ok); background: var(--ok-light); }
 .badge.REJECTED { color: var(--danger); background: var(--danger-light); }

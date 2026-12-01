@@ -96,6 +96,10 @@ const EN: Record<string, string> = {
   "{from} a {to}": "{from} to {to}",
   // task statuses
   "Fazendo": "Doing",
+  "Aguardando": "Waiting",
+  "Pausado": "Paused",
+  "Retomar": "Resume",
+  "Pausar": "Pause",
   "Concluída": "Done",
   "Aprovada": "Approved",
   "Rejeitada": "Rejected",

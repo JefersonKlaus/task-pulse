@@ -6,7 +6,7 @@ from typing import Any, Mapping
 
 from pulse_core.application import period, task_view
 from pulse_core.domain.errors import ValidationError
-from pulse_core.domain.models import DOING
+from pulse_core.domain.models import OPEN
 from pulse_core.ports import Dependencies
 
 STATES = ("open", "finished", "all")
@@ -26,7 +26,7 @@ def list_tasks(deps: Dependencies, owner: str, query: Mapping[str, str]) -> dict
     def wanted(task) -> bool:
         if task.project_id not in projects:
             return False
-        is_open = task.status == DOING and task.started_at[:10] <= end
+        is_open = task.status in OPEN and task.started_at[:10] <= end
         is_finished = bool(task.finished_at) and start <= task.finished_at[:10] <= end
         return {"open": is_open, "finished": is_finished, "all": is_open or is_finished}[state]
 
