@@ -98,8 +98,6 @@ const EN: Record<string, string> = {
   "Fazendo": "Doing",
   "Aguardando": "Waiting",
   "Pausado": "Paused",
-  "Retomar": "Resume",
-  "Pausar": "Pause",
   "Concluída": "Done",
   "Aprovada": "Approved",
   "Rejeitada": "Rejected",

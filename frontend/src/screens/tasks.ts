@@ -97,9 +97,6 @@ export async function mount(area: HTMLElement): Promise<void> {
           h("button", { className: "primary small", onclick: () => finishDialog(task, load) }, t("Concluir")))),
       actionsMenu(task.name, [
         { text: t("Editar"), onclick: () => taskForm(projects, task, load) },
-        task.status !== "DOING" && open && { text: t("Retomar"), onclick: () => setStatus(task, "DOING") },
-        task.status !== "WAITING" && open && { text: t("Aguardando"), onclick: () => setStatus(task, "WAITING") },
-        task.status !== "PAUSED" && open && { text: t("Pausar"), onclick: () => setStatus(task, "PAUSED") },
         task.status === "DONE" && { text: t("Aprovar"), onclick: () => setStatus(task, "APPROVED") },
         task.status === "DONE" && { text: t("Rejeitar"), onclick: () => setStatus(task, "REJECTED") },
         !open && !task.billing && { text: t("Reabrir"), onclick: () => setStatus(task, "DOING") },
