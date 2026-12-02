@@ -22,9 +22,9 @@ CURRENCIES = ("BRL", "USD", "EUR")
 RULE_KINDS = ("hourly", "fixed")        # paid by the hour, or a fixed amount per task
 
 DOING, DONE, APPROVED, REJECTED = "DOING", "DONE", "APPROVED", "REJECTED"
-WAITING, PAUSED = "WAITING", "PAUSED"
-STATUSES = (DOING, WAITING, PAUSED, DONE, APPROVED, REJECTED)
-OPEN = (DOING, WAITING, PAUSED)                      # not concluded: no finish moment, still open for time
+WAITING, PAUSED, TODO = "WAITING", "PAUSED", "TODO"
+STATUSES = (TODO, DOING, WAITING, PAUSED, DONE, APPROVED, REJECTED)
+OPEN = (TODO, DOING, WAITING, PAUSED)                     # not concluded: no finish moment, still open for time
 FINISHED = (DONE, APPROVED, REJECTED)   # concluded: they have a finish moment and can be billed
 
 PAID, NOT_PAID = "paid", "not_paid"     # Task.billing after a payment; "" = not billed yet

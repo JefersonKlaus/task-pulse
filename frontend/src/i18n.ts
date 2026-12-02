@@ -95,6 +95,7 @@ const EN: Record<string, string> = {
   "Próximo período": "Next period",
   "{from} a {to}": "{from} to {to}",
   // task statuses
+  "A fazer": "To do",
   "Fazendo": "Doing",
   "Aguardando": "Waiting",
   "Pausado": "Paused",
