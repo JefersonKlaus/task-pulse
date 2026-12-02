@@ -167,7 +167,7 @@ Rules worth knowing:
 - The user comes from the login token (`sub`), never from the request: each login sees only its data.
 - Money is always integer cents, never a float; each project has its currency (BRL, USD, EUR). Time
   worked is whole minutes. A moment is `YYYY-MM-DDTHH:MM` in Brasília time.
-- **Statuses**: `DOING` (started, no finish), `WAITING` and `PAUSED` (also open: no finish, still accept
+- **Statuses**: `DOING` (started, no finish), `TODO` (to do, not started), `WAITING` and `PAUSED` (also open: no finish, still accept
   time, and they show in the open list), `DONE` (concluded, waiting for approval), `APPROVED`,
   `REJECTED`. A task created already concluded needs its time and its finish. Concluding from the list
   takes this moment as the finish (or the one typed). Back to DOING, the finish is cleared.
