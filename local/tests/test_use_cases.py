@@ -168,7 +168,7 @@ def test_open_tasks_by_period_company_and_project(deps, project, clock):
     assert len(list_tasks(deps, OWNER, {"state": "all", "project_id": project["id"]})["tasks"]) == 3
 
 
-@pytest.mark.parametrize("status", ["WAITING", "PAUSED"])
+@pytest.mark.parametrize("status", ["WAITING", "PAUSED", "TODO"])
 def test_waiting_and_paused_are_open_tasks(deps, project, clock, status):
     task = create_task(deps, OWNER, project["id"], {"name": "x", "status": status, "started_at": "2026-11-18T09:00"})
     assert (task["status"], task["finished_at"]) == (status, None)
