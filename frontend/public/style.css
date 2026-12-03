@@ -282,6 +282,8 @@ fieldset.choices legend { padding: 0; margin-bottom: 6px; font-size: .85rem; fon
 #task-list .list-title { flex-wrap: nowrap; padding-right: 40px; }
 #task-list .list-title .amount { flex: none; font: 600 1.25rem/1.2 var(--display); }
 #task-totals { margin: 0 0 10px; }
+#task-list .list-item.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { from { border-color: var(--brand); box-shadow: 0 0 0 3px var(--brand-light), var(--shadow); } }
 #task-list .actions.tight { flex-wrap: nowrap; }
 .quick-time { display: flex; gap: 8px; align-items: center; flex: 1 1 0; min-width: 0; }
 .quick-time input { flex: 1; min-width: 0; width: auto; }
@@ -426,3 +428,21 @@ dialog.dialog > .actions { margin-bottom: 0; }
 
 .one-line { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #company-known .badge { margin: 0 4px 0 0; }
+
+/* Ideias (the forum): a topic's kind, its comments and the "Feito" vote */
+.badge.topic-idea { color: var(--brand-dark); background: var(--brand-light); }
+.badge.topic-bug { color: var(--danger); background: var(--danger-light); }
+.forum-intro { margin: 0 0 12px; }
+#topic-title { margin-bottom: 6px; overflow-wrap: anywhere; }
+#topic-title + div .task-meta { margin-bottom: 12px; }
+.topic-body { margin: 0; overflow-wrap: anywhere; }
+.topic-vote p { margin: 0 0 10px; }
+.notice-ok { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--ok-light); color: var(--ok); font-weight: 600; }
+.post .notes { margin: 4px 0 0; overflow-wrap: anywhere; }
+.post-head { font-size: .85rem; }
+.empty-posts { padding: 12px 0; }
+#post-form .actions { margin-top: 10px; }
+.author a { color: inherit; }
+#post-form .actions { align-items: center; }
+.show-email { cursor: pointer; }
+#post-form .actions .show-email { margin: 0; }

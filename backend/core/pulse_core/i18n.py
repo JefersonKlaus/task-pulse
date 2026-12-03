@@ -19,6 +19,7 @@ LABELS = {
     "Tipo de valor": "Pricing type", "Tarefa concluída": "Finished task", "Tarefa já faturada": "Task already billed",
     "finish": "finish", "paid_only_if_approved": "paid_only_if_approved",
     "Prazos": "Deadlines", "Nome do prazo": "Deadline name", "Data do prazo": "Deadline date",
+    "Título": "Title", "Texto": "Text", "Comentário": "Comment", "vote": "vote", "show_email": "show_email",
 }
 
 MESSAGES = {
@@ -34,6 +35,11 @@ MESSAGES = {
     "tarefa não encontrada": "task not found",
     "pagamento não encontrado": "payment not found",
     "regra não encontrada": "rule not found",
+    "tópico não encontrado": "topic not found",
+    "Tópico encerrado: não aceita mais comentários": "Closed topic: it takes no more comments",
+    "Tópico já encerrado": "Topic already closed",
+    "Tipo inválido": "Invalid type",
+    "state: open, closed ou all": "state: open, closed or all",
     "Já existe uma empresa com este nome": "A company with this name already exists",
     "Empresa padrão não encontrada": "Standard company not found",
     "Empresa padrão: não pode ser editada": "Standard company: it can't be edited",
@@ -93,6 +99,8 @@ PATTERNS = [            # messages with a number or a date inside
     (re.compile(r"^Limite de (\d+) prazos por projeto$"), "Limit of {0} deadlines per project"),
     (re.compile(r"^Limite de (\d+) regras por projeto$"), "Limit of {0} rules per project"),
     (re.compile(r"^Limite de (\d+) tarefas por projeto$"), "Limit of {0} tasks per project"),
+    (re.compile(r"^Limite de (\d+) tópicos$"), "Limit of {0} topics"),
+    (re.compile(r"^Limite de (\d+) comentários por tópico$"), "Limit of {0} comments per topic"),
     (re.compile(r"^Já há tarefa concluída nesta regra em (\S+): o fim deve ser depois disso$"),
      "There is a task finished under this rule at {0}: the end must be after that"),
 ]

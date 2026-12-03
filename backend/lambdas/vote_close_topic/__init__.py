@@ -1,0 +1,1 @@
+"""Lambda vote_close_topic: POST /forum/topics/{id}/close. Votes to close a topic of the ideas forum (`vote` true, the default) or takes the vote back (false). With CLOSE_VOTES different people, the topic closes: the improvement was made or the bug fixed."""

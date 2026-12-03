@@ -115,3 +115,14 @@ export interface PaymentList {
   payments: Payment[];
   totals: { expected_cents: number; received_cents: number; difference_cents: number; not_paid_cents: number };
 }
+
+/** The ideas forum. Each topic and comment has its author's name, and the e-mail only if they chose to show it
+ * ("" otherwise); `mine`: written by this person. `voted_close`: this person already marked it done. */
+export type TopicKind = "idea" | "bug";
+interface Signed { author_name: string; author_email: string; mine: boolean }
+export interface Topic extends Signed {
+  id: string; kind: TopicKind; title: string; body: string; created_at: string; closed_at: string | null;
+  comments: number; last_activity_at: string; close_votes: number; close_votes_needed: number; voted_close: boolean;
+}
+export interface Post extends Signed { id: string; topic_id: string; body: string; created_at: string }
+export interface TopicDetail extends Topic { posts: Post[] }

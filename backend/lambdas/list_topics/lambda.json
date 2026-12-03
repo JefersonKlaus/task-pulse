@@ -1,0 +1,4 @@
+{
+  "route": "GET /forum/topics",
+  "database": "read"
+}

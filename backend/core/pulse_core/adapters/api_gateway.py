@@ -6,10 +6,11 @@ from __future__ import annotations
 import base64
 import json
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Callable, Optional
 
 from ..domain.errors import BusinessError, ValidationError
+from ..domain.forum import Author
 from ..domain.models import ITEM_ID_RE
 from ..i18n import language, translate
 from ..ports import Dependencies
@@ -24,10 +25,18 @@ class Request:
     body: dict[str, Any]
     query: dict[str, str]
     path: dict[str, str]                # the {...} in the route: {"id": <project>, "task_id": ...}
+    claims: dict[str, Any] = field(default_factory=dict)    # the login token's, already verified
 
     @property
     def id(self) -> Optional[str]:
         return self.path.get("id")
+
+    @property
+    def author(self) -> Author:
+        """Who is writing (the forum): the login's name and e-mail, from the token, never from the body."""
+        name, email = self.claims.get("name"), self.claims.get("email")
+        return Author(self.owner, name.strip() if isinstance(name, str) else "",
+                      email if isinstance(email, str) else "")
 
 
 Action = Callable[[Dependencies, Request], Any]
@@ -47,7 +56,8 @@ def endpoint(action: Action, *, status: int = 200) -> Handle:
                 return error(404, "não encontrado")
             method = event["requestContext"]["http"]["method"]
             request = Request(owner, _body(event) if method in ("POST", "PUT") else {},
-                              event.get("queryStringParameters") or {}, dict(path))
+                              event.get("queryStringParameters") or {}, dict(path),
+                              event["requestContext"]["authorizer"]["jwt"]["claims"])
             result = action(deps, request)
             return response(status, None if status == 204 else result)
         except PermissionError:

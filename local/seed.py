@@ -1,17 +1,22 @@
 """Demo data for the local server, always dated around today: two companies (a well-known one and one of the
 user's own), three projects (hourly with a flat last hour, a bonus and three deadlines: weekly, monthly and
 a day; hourly whose rate changed last week; fixed per task) and their tasks, some
-open, some concluded, some already paid. Goes through the same use cases as the API."""
+open, some concluded, some already paid; and a few topics in the ideas forum (with two other people of
+the demo), one of them already closed. Goes through the same use cases as the API."""
 from __future__ import annotations
 
 from datetime import date, timedelta
 
 from create_company.use_case import create_company
 from create_payment.use_case import create_payment
+from create_post.use_case import create_post
 from create_project.use_case import create_project
 from create_rule.use_case import create_rule
 from create_task.use_case import create_task
+from create_topic.use_case import create_topic
+from pulse_core.domain.forum import Author
 from pulse_core.ports import Dependencies
+from vote_close_topic.use_case import vote_close_topic
 
 
 def seed(deps: Dependencies, owner: str, today: date) -> None:
@@ -62,3 +67,20 @@ def seed(deps: Dependencies, owner: str, today: date) -> None:
     task(api, "Fila de reprocessamento", 1, repository="acme/payments")
     task(portal, "Tela de login", 6, "APPROVED", 200, finished_days_ago=5, repository="etho/portal")
     task(portal, "Página de faturas", 2, repository="etho/portal")
+
+    # the ideas forum is everyone's: the other people here are only the demo's
+    me = Author(owner, "Você (modo local)", "local@localhost")
+    ana = Author("demo-a", "Ana Souza", "ana@example.com")
+    bruno = Author("demo-b", "Bruno Lima", "bruno@example.com")
+    export = create_topic(deps, me, {"kind": "idea", "title": "Exportar o faturamento para CSV",
+                                     "body": "Para mandar o relatório do mês para o contador."})
+    create_post(deps, ana, export["id"], {"body": "Seria ótimo, hoje copio tabela por tabela.", "show_email": True})
+    create_post(deps, me, export["id"], {"body": "Com uma coluna por projeto, de preferência."})
+    vote_close_topic(deps, ana.id, export["id"], {})
+    create_topic(deps, bruno, {"kind": "bug", "title": "O prazo semanal some quando o mês vira",
+                               "body": "No dia 1º o próximo prazo fica vazio até recarregar."})
+    dark = create_topic(deps, ana, {"kind": "idea", "title": "Tema escuro automático",
+                                    "body": "Seguir o tema do sistema."})
+    create_post(deps, me, dark["id"], {"body": "Já funciona: segue o sistema desde a última versão."})
+    vote_close_topic(deps, owner, dark["id"], {})
+    vote_close_topic(deps, "demo-a", dark["id"], {})
