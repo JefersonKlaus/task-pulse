@@ -43,11 +43,12 @@ class RequestHandler(BaseHTTPRequestHandler):
     def _claims(self):
         """Plays the part of API Gateway's JWT authorizer: decides which user the request is from."""
         if not self.server.require_login:
-            return {"sub": LOCAL_OWNER}
+            return {"sub": LOCAL_OWNER, "name": "Você (modo local)", "email": "local@localhost"}
         authorization = self.headers.get("Authorization", "")
         if not authorization.startswith("Bearer token-"):
             return None
-        return {"sub": authorization[len("Bearer token-"):]}
+        user = authorization[len("Bearer token-"):]
+        return {"sub": user, "name": user, "email": f"{user}@example.com"}
 
     def _api(self):
         url = urlparse(self.path)

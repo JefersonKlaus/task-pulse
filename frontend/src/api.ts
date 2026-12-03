@@ -2,7 +2,9 @@
 import { CONFIG } from "./config.js";
 import { signOut, token } from "./auth.js";
 import { lang, t } from "./i18n.js";
-import type { BillingReport, Company, PaymentList, Project, Task, TaskList } from "./types.js";
+import type {
+  BillingReport, Company, PaymentList, Project, Task, TaskList, Topic, TopicDetail, TopicKind,
+} from "./types.js";
 
 type Method = "GET" | "POST" | "PUT" | "DELETE";
 type Query = Record<string, string | null | undefined>;
@@ -71,4 +73,16 @@ export const billing = {
   pay: (projectId: string, body: unknown) => api<BillingReport>("POST", `/projects/${projectId}/payments`, body),
   payments: (filter: { company_id?: string; project_id?: string }) => api<PaymentList>("GET", "/payments", undefined, filter),
   removePayment: (projectId: string, id: string) => api<null>("DELETE", `/projects/${projectId}/payments/${id}`),
+};
+
+export const forum = {
+  list: (state: "open" | "closed" | "all") => api<Topic[]>("GET", "/forum/topics", undefined, { state }),
+  get: (id: string) => api<TopicDetail>("GET", `/forum/topics/${id}`),
+  /** Signed with the login's name; `show_email` also shows its e-mail. */
+  create: (body: { kind: TopicKind; title: string; body: string; show_email: boolean }) =>
+    api<Topic>("POST", "/forum/topics", body),
+  comment: (id: string, body: string, showEmail: boolean) =>
+    api<TopicDetail>("POST", `/forum/topics/${id}/posts`, { body, show_email: showEmail }),
+  /** true: "Feito" (it was implemented or fixed); false: takes this person's vote back. */
+  voteClose: (id: string, vote: boolean) => api<TopicDetail>("POST", `/forum/topics/${id}/close`, { vote }),
 };

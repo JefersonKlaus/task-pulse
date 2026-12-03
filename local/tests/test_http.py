@@ -38,7 +38,7 @@ def test_every_lambda_has_a_route_and_a_database_access():
 
 
 WRITES = ("save_company", "delete_company", "save_project", "delete_project", "save_tasks", "delete_tasks",
-          "save_payment", "delete_payments")
+          "save_payment", "delete_payments", "save_topic", "save_post", "save_close_vote", "delete_close_vote")
 
 
 class ReadOnly:
@@ -60,6 +60,7 @@ def test_read_only_lambdas_never_write():
     seed(Dependencies(memory), "u1", date.today())
     memory.save_company("u1", Company("by-hand", "OUTLIER"))
     project = memory.list_projects("u1")[0].id
+    topic = memory.list_topics()[0].id
     deps = Dependencies(ReadOnly(memory))
     checked = []
     for config in sorted((ROOT / "backend" / "lambdas").glob("*/lambda.json")):
@@ -68,7 +69,8 @@ def test_read_only_lambdas_never_write():
             continue
         handle = next(h for _, _, name, h in ROUTES if name == config.parent.name)
         event = {"requestContext": {"http": {"method": "GET"}, "authorizer": {"jwt": {"claims": {"sub": "u1"}}}},
-                 "pathParameters": {"id": project} if "{id}" in data["route"] else {},
+                 "pathParameters": ({"id": topic if "/forum/" in data["route"] else project}
+                                    if "{id}" in data["route"] else {}),
                  "queryStringParameters": {"from": "2026-11-01", "to": "2026-11-30"}, "headers": {}}
         response = handle(event, deps)
         assert response["statusCode"] == 200, (config.parent.name, response)

@@ -4,6 +4,7 @@ from __future__ import annotations
 import threading
 from typing import Any, Optional
 
+from pulse_core.domain.forum import CloseVote, Post, Topic
 from pulse_core.domain.models import Company, Payment, Project, Task
 
 
@@ -11,6 +12,9 @@ class MemoryRepository:
     def __init__(self) -> None:
         self._data: dict[str, dict[str, Any]] = {}
         self._lock = threading.Lock()       # the local server answers several requests at once
+        self._topics: dict[str, Topic] = {}
+        self._posts: dict[tuple[str, str], Post] = {}
+        self._votes: dict[tuple[str, str], CloseVote] = {}
 
     def _owner(self, owner: str) -> dict[str, Any]:
         with self._lock:
@@ -71,3 +75,28 @@ class MemoryRepository:
     def delete_payments(self, owner: str, project_id: str, ids: list[str]) -> None:
         for id in ids:
             self._owner(owner)["payments"].pop((project_id, id), None)
+
+    # the ideas forum (everyone's)
+    def list_topics(self) -> list[Topic]:
+        return list(self._topics.values())
+
+    def get_topic(self, id: str) -> Optional[Topic]:
+        return self._topics.get(id)
+
+    def save_topic(self, topic: Topic) -> None:
+        self._topics[topic.id] = topic
+
+    def list_posts(self, topic_id: Optional[str] = None) -> list[Post]:
+        return [p for p in list(self._posts.values()) if topic_id is None or p.topic_id == topic_id]
+
+    def save_post(self, post: Post) -> None:
+        self._posts[(post.topic_id, post.id)] = post
+
+    def list_close_votes(self, topic_id: Optional[str] = None) -> list[CloseVote]:
+        return [v for v in list(self._votes.values()) if topic_id is None or v.topic_id == topic_id]
+
+    def save_close_vote(self, vote: CloseVote) -> None:
+        self._votes[(vote.topic_id, vote.voter)] = vote
+
+    def delete_close_vote(self, topic_id: str, voter: str) -> None:
+        self._votes.pop((topic_id, voter), None)

@@ -1,5 +1,7 @@
 // Tarefas: the tasks by company, project and period. Opens on the ones still being done (DOING); each
 // takes time (+ Tempo) and is concluded right there, the finish taking this moment.
+// A change (time, save, conclude, delete) updates only its own row and the totals, from what the API
+// answers: the list is never thrown away and redrawn with "Carregando…" after an action.
 import * as api from "../api.js";
 import { N_, t } from "../i18n.js";
 import type { Project, Status, Task } from "../types.js";
@@ -26,7 +28,10 @@ export async function mount(area: HTMLElement): Promise<void> {
   } catch (error) { return render(area, h("p", { className: "notice" }, errorMessage(error))); }
 
   const list = h("div", { id: "task-list" });
-  const newButton = h("button", { className: "primary", id: "new-task", onclick: () => taskForm(projects, null, load) },
+  let shown: Task[] = [];
+  const rows = new Map<string, HTMLElement>();
+  const newButton = h("button", { className: "primary", id: "new-task",
+    onclick: () => taskForm(projects, null, () => load(false)) },
     t("Nova tarefa"));
   const tabs = h("div", { className: "tabs", role: "tablist" });
   const drawTabs = () => render(tabs, VIEWS.map(([key, label]) => h("button", { role: "tab",
@@ -39,27 +44,67 @@ export async function mount(area: HTMLElement): Promise<void> {
       h("p", { className: "muted" }, t("Cadastre a empresa em Empresas e o projeto (com o valor hora ou fixo) em Projetos."))));
   }
 
-  async function load(): Promise<void> {
-    render(list, loading());
+  /** Fetches the list. `spinner` false (after creating a task): the current list stays until the new one arrives. */
+  let request = 0;
+  async function load(spinner = true): Promise<void> {
+    const mine = ++request;                     // a filter changed meanwhile: only the last answer is drawn
+    if (spinner) render(list, loading());
     try {
       const result = await api.tasks.list({ company_id: state.companyId, project_id: state.projectId,
         ...currentPeriod(), state: view });
-      drawList(result.tasks, result.totals.minutes);
-    } catch (error) { render(list, h("p", { className: "notice" }, errorMessage(error))); }
+      if (mine === request) drawList(result.tasks);
+    } catch (error) {
+      if (mine !== request) return;
+      if (spinner) render(list, h("p", { className: "notice" }, errorMessage(error)));
+      else notify(errorMessage(error), true);
+    }
   }
 
-  function drawList(tasks: Task[], minutes: number): void {
+  const inView = (task: Task): boolean => view === "all" || (view === "open") === OPEN_STATUSES.includes(task.status);
+
+  /** The API answered with the task as it is now: its row changes in place, or leaves the list when it no
+   *  longer belongs to this tab (concluded under "Em aberto", reopened under "Concluídas"). */
+  function changed(task: Task): void {
+    const index = shown.findIndex((other) => other.id === task.id);
+    const old = rows.get(task.id);
+    if (index < 0 || !old) return void load(false);
+    if (!inView(task)) return removed(task.id);
+    shown[index] = task;
+    const fresh = row(task);
+    rows.set(task.id, fresh);
+    old.replaceWith(fresh);
+    flash(fresh);
+    drawTotals();
+  }
+
+  function removed(id: string): void {
+    shown = shown.filter((task) => task.id !== id);
+    const old = rows.get(id);
+    rows.delete(id);
+    if (!shown.length) return drawList(shown);
+    old?.remove();
+    drawTotals();
+  }
+
+  const totals = h("p", { className: "muted", id: "task-totals" });
+  function drawTotals(): void {
+    const minutes = shown.reduce((sum, task) => sum + task.minutes, 0);
+    const value = shown.reduce((sum, task) => sum + task.value_cents, 0);
+    const currencies = new Set(shown.map((task) => task.currency));
+    render(totals, t("{count} tarefa(s) · {hours}", { count: shown.length, hours: formatHours(minutes) }),
+      view !== "open" && currencies.size === 1 ? ` · ${formatMoney(value, shown[0]!.currency)}` : "");
+  }
+
+  function drawList(tasks: Task[]): void {
+    shown = tasks;
+    rows.clear();
     if (!tasks.length) {
       return render(list, h("div", { className: "card empty-state" }, h("h2", {}, t("Nenhuma tarefa")),
         h("p", { className: "muted" }, view === "open" ? t("Nada em aberto neste período.") : t("Nada neste período."))));
     }
-    const value = tasks.reduce((sum, task) => sum + task.value_cents, 0);
-    const currencies = new Set(tasks.map((task) => task.currency));
-    render(list,
-      h("p", { className: "muted", id: "task-totals" }, t("{count} tarefa(s) · {hours}",
-        { count: tasks.length, hours: formatHours(minutes) }),
-        view !== "open" && currencies.size === 1 ? ` · ${formatMoney(value, tasks[0]!.currency)}` : ""),
-      h("div", { className: "card list-card" }, h("ul", { className: "item-list" }, tasks.map((task) => row(task)))));
+    drawTotals();
+    render(list, totals, h("div", { className: "card list-card" }, h("ul", { className: "item-list" },
+      tasks.map((task) => { const el = row(task); rows.set(task.id, el); return el; }))));
   }
 
   function row(task: Task): HTMLElement {
@@ -73,9 +118,9 @@ export async function mount(area: HTMLElement): Promise<void> {
       if (!minutes) return notify(BAD_TIME(), true);
       void whileDisabled(add, async () => {
         try {
-          await api.tasks.addTime(task.project_id, task.id, { minutes });
+          const saved = await api.tasks.addTime(task.project_id, task.id, { minutes });
           notify(t("{time} adicionado(s).", { time: formatMinutes(minutes) }));
-          await load();
+          changed(saved);
         } catch (error) { notify(errorMessage(error), true); }
       });
     });
@@ -94,15 +139,15 @@ export async function mount(area: HTMLElement): Promise<void> {
           h("span", {}, t("Início {date}", { date: formatDate(task.started_at) })),
           task.finished_at && h("span", {}, t("Término {date}", { date: formatDate(task.finished_at) }))),
         open && h("div", { className: "actions tight" }, quick,
-          h("button", { className: "primary small", onclick: () => finishDialog(task, load) }, t("Concluir")))),
+          h("button", { className: "primary small", onclick: () => finishDialog(task, changed) }, t("Concluir")))),
       actionsMenu(task.name, [
-        { text: t("Editar"), onclick: () => taskForm(projects, task, load) },
+        { text: t("Editar"), onclick: () => taskForm(projects, task, changed) },
         task.status === "DONE" && { text: t("Aprovar"), onclick: () => setStatus(task, "APPROVED") },
         task.status === "DONE" && { text: t("Rejeitar"), onclick: () => setStatus(task, "REJECTED") },
         !open && !task.billing && { text: t("Reabrir"), onclick: () => setStatus(task, "DOING") },
         !task.billing && { text: t("Excluir"), danger: true, onclick: async () => {
           if (!(await confirmAction(t("Excluir a tarefa \"{name}\"?", { name: task.name })))) return;
-          try { await api.tasks.remove(task.project_id, task.id); notify(t("Tarefa excluída.")); await load(); }
+          try { await api.tasks.remove(task.project_id, task.id); notify(t("Tarefa excluída.")); removed(task.id); }
           catch (error) { notify(errorMessage(error), true); }
         } },
       ]));
@@ -110,9 +155,9 @@ export async function mount(area: HTMLElement): Promise<void> {
 
   async function setStatus(task: Task, status: Status): Promise<void> {
     try {
-      await api.tasks.update(task.project_id, task.id, { status });
+      const saved = await api.tasks.update(task.project_id, task.id, { status });
       notify(t("Tarefa: {status}.", { status: t(STATUS_LABELS[status]).toLowerCase() }));
-      await load();
+      changed(saved);
     } catch (error) { notify(errorMessage(error), true); }
   }
 
@@ -124,7 +169,7 @@ export async function mount(area: HTMLElement): Promise<void> {
 }
 
 /** Conclude a task: the time of this last stretch (optional) and the finish (now, unless typed). */
-function finishDialog(task: Task, done: () => Promise<void>): void {
+function finishDialog(task: Task, done: (task: Task) => void): void {
   const time = h("input", { id: "finish-time", type: "text", inputMode: "decimal", placeholder: "0:30" });
   const end = h("input", { id: "finish-at", type: "datetime-local", value: nowLocal() });
   formDialog(t("Concluir: {name}", { name: task.name }), [
@@ -134,14 +179,15 @@ function finishDialog(task: Task, done: () => Promise<void>): void {
   ], async () => {
     const minutes = time.value.trim() ? toMinutes(time.value) : 0;
     if (minutes == null) throw new Error(BAD_TIME());
-    await api.tasks.addTime(task.project_id, task.id, { minutes, finish: true, finished_at: end.value || undefined });
+    const saved = await api.tasks.addTime(task.project_id, task.id,
+      { minutes, finish: true, finished_at: end.value || undefined });
     notify(t("Tarefa concluída."));
-    await done();
+    done(saved);
   }, t("Concluir"));
 }
 
-/** New task (`task` null) or edit one. */
-export function taskForm(projects: Project[], task: Task | null, done: () => Promise<void>): void {
+/** New task (`task` null) or edit one. `done` gets the task as the API saved it. */
+export function taskForm(projects: Project[], task: Task | null, done: (task: Task) => void): void {
   const project = h("select", { id: "t-project", required: true, disabled: Boolean(task) },
     projects.map((p) => h("option", { value: p.id, selected: p.id === (task?.project_id || state.projectId) },
       `${p.name} · ${p.company_name}`)));
@@ -185,9 +231,14 @@ export function taskForm(projects: Project[], task: Task | null, done: () => Pro
       body.minutes = spent;
       if (!OPEN_STATUSES.includes(status.value as Status)) body.finished_at = finished.value;
     }
-    if (task) await api.tasks.update(task.project_id, task.id, body);
-    else await api.tasks.create(project.value, body);
+    const saved = task ? await api.tasks.update(task.project_id, task.id, body) : await api.tasks.create(project.value, body);
     notify(task ? t("Tarefa salva.") : t("Tarefa criada."));
-    await done();
+    done(saved);
   });
+}
+
+/** A row the user just changed glows for a moment, so it's clear what moved (style.css: .flash). */
+function flash(el: HTMLElement): void {
+  el.classList.add("flash");
+  el.addEventListener("animationend", () => el.classList.remove("flash"), { once: true });
 }
