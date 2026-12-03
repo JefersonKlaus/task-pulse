@@ -223,9 +223,12 @@ def run():
         page.click("dialog >> text=Salvar")
         task = page.locator("[data-task='Página de faturas']")
         expect(task).to_contain_text("Fazendo")
+        page.evaluate("document.querySelector('#task-list .item-list').dataset.kept = 'yes'")
         task.locator(".quick-time input").fill("0:30")
         task.locator("text=+ Tempo").click()
         expect(page.locator("[data-task='Página de faturas']")).to_contain_text("0:30")
+        expect(page.locator("#task-list .item-list[data-kept]")).to_have_count(1)   # only the row changed
+        expect(page.locator("#task-totals")).to_contain_text("0,50 h")
         page.locator("[data-task='Página de faturas'] >> text=Concluir").click()
         page.fill("#finish-time", "0:15")
         page.fill("#finish-at", f"{month}-01T17:00")
@@ -268,7 +271,7 @@ def run():
         expect(page.locator("#payments-totals")).to_contain_text("não pagas: R$ 112,50")
 
         # Configurações: apart from the menu. Name, password, then the language (saved in the login too)
-        page.click("#side-account .settings-link:not(.about-link)")
+        page.click("#side-account .settings-link:not(.about-link):not(.forum-link)")
         expect(page.locator("h1")).to_have_text("Configurações")
         expect(page.locator("nav [aria-current=page]")).to_have_count(0)
         expect(page.locator("#set-email")).to_have_value("ana@exemplo.com")
@@ -336,7 +339,36 @@ def run_without_login():
         expect(page.locator("#about-linkedin")).to_have_attribute("target", "_blank")
         width = page.evaluate("document.documentElement.scrollWidth")
         assert width <= 390, f"the page scrolls sideways on a phone ({width}px)"
-        page.click("#top-bar .settings-link:not(.about-link)")                     # Configurações, on a phone
+        page.click("#top-bar .forum-link")                                          # Ideias: the forum, anonymous
+        expect(page.locator("h1")).to_have_text("Ideias")
+        expect(page.locator("[data-topic]")).to_have_count(2)                         # the demo's open ones
+        page.click("[data-topic='Exportar o faturamento para CSV']")
+        expect(page.locator("#topic-posts .post")).to_have_count(2)
+        page.evaluate("document.querySelector('#topic-title').dataset.kept = 'yes'")
+        page.fill("#post-body", "Eu também queria isso.")
+        page.click("#post-form >> text=Comentar")
+        expect(page.locator("#topic-posts .post")).to_have_count(3)
+        expect(page.locator("#topic-posts .post").nth(0)).to_contain_text("Ana Souza · ana@example.com")
+        expect(page.locator("#topic-posts .post").nth(2)).to_contain_text("Você (modo local) (você)")
+        expect(page.locator("#topic-posts .post").nth(2)).not_to_contain_text("local@localhost")   # not chosen
+        page.click("#vote-close")                                                     # the 2nd person: it closes
+        expect(page.locator(".notice-ok")).to_contain_text("foi feito")
+        expect(page.locator("#post-form")).to_have_count(0)
+        expect(page.locator("#topic-title[data-kept]")).to_have_count(1)              # never reloaded
+        page.click("text=‹ Ideias")
+        expect(page.locator("[data-topic]")).to_have_count(1)
+        page.click("#new-topic")
+        page.select_option("#topic-kind", "bug")
+        page.fill("#topic-title-input", "Filtro de período volta ao mês")
+        page.check("#topic-email")                                                   # this one shows the e-mail
+        page.click("dialog >> text=Publicar")
+        expect(page.locator("#topic-title")).to_have_text("Filtro de período volta ao mês")
+        expect(page.locator(".author").first).to_contain_text("local@localhost")
+        page.click("#vote-close")                                                     # 1 of 2: still open
+        expect(page.locator("#vote-close")).to_have_text("Retirar meu voto")
+        width = page.evaluate("document.documentElement.scrollWidth")
+        assert width <= 390, f"the page scrolls sideways on a phone ({width}px)"
+        page.click("#top-bar .settings-link:not(.about-link):not(.forum-link)")    # Configurações, on a phone
         expect(page.locator("#settings-local")).to_be_visible()                      # no name or password here
         page.click("#settings-language >> text=English")
         expect(page.locator("nav")).to_contain_text("Projects")

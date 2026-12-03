@@ -12,18 +12,30 @@ of maps inside it, so a project and its rules are always written together. One p
 (begins_with TASK#<project id>#); every project's tasks, another (begins_with TASK#). Payments work the
 same way with PAY#. The `owner` always comes from the login token, never from what the browser sends:
 that is what keeps each user's data apart.
+
+The ideas forum is everyone's, so it lives apart from every owner, under one partition:
+
+PK = FORUM           SK = TOPIC#<topic id>
+                     | POST#<topic id>#<post id>      (a comment)
+                     | VOTE#<topic id>#<voter>        (a vote to close; `voter` is a hash, never the person)
+
+Each vote and comment is its own item, so two people acting at once never overwrite each other.
 """
 from __future__ import annotations
 
 import time
 from typing import Any, Optional
 
+from ..domain.forum import CloseVote, Post, Topic
 from ..domain.models import Company, Payment, Project, Task
 
 OWNER_PREFIX = "OWNER#"
 COMPANY_PREFIX, PROJECT_PREFIX, TASK_PREFIX, PAYMENT_PREFIX = "COMPANY#", "PROJECT#", "TASK#", "PAY#"
+FORUM_PK = "FORUM"
+TOPIC_PREFIX, POST_PREFIX, VOTE_PREFIX = "TOPIC#", "POST#", "VOTE#"
 KEYS = ("PK", "SK", "entity")    # the attributes that are not fields of the object
-ENTITIES = {COMPANY_PREFIX: "COMPANY", PROJECT_PREFIX: "PROJECT", TASK_PREFIX: "TASK", PAYMENT_PREFIX: "PAYMENT"}
+ENTITIES = {COMPANY_PREFIX: "COMPANY", PROJECT_PREFIX: "PROJECT", TASK_PREFIX: "TASK", PAYMENT_PREFIX: "PAYMENT",
+            TOPIC_PREFIX: "TOPIC", POST_PREFIX: "POST", VOTE_PREFIX: "VOTE"}
 BATCH_SIZE = 25                 # the most BatchWriteItem takes in one call
 BATCH_ATTEMPTS = 8
 
@@ -34,7 +46,8 @@ class DynamoRepository:
 
     # -------------------------------------------------------------- low level
     def _key(self, owner: str, sk: str) -> dict[str, Any]:
-        return {"PK": {"S": f"{OWNER_PREFIX}{owner}"}, "SK": {"S": sk}}
+        """`owner` is a user's id; FORUM_PK, the forum everyone shares."""
+        return {"PK": {"S": _pk(owner)}, "SK": {"S": sk}}
 
     def _item(self, owner: str, sk: str, obj: dict[str, Any]) -> dict[str, Any]:
         entity = next(name for prefix, name in ENTITIES.items() if sk.startswith(prefix))
@@ -69,7 +82,7 @@ class DynamoRepository:
         while True:
             request = {"TableName": self.table, "ConsistentRead": True,
                        "KeyConditionExpression": "PK = :pk AND begins_with(SK, :p)",
-                       "ExpressionAttributeValues": {":pk": {"S": f"{OWNER_PREFIX}{owner}"}, ":p": {"S": prefix}}}
+                       "ExpressionAttributeValues": {":pk": {"S": _pk(owner)}, ":p": {"S": prefix}}}
             if start_key:
                 request["ExclusiveStartKey"] = start_key
             response = self.client.query(**request)
@@ -140,6 +153,38 @@ class DynamoRepository:
     def delete_payments(self, owner: str, project_id: str, ids: list[str]) -> None:
         self._batch([{"DeleteRequest": {"Key": self._key(owner, f"{PAYMENT_PREFIX}{project_id}#{id}")}}
                      for id in ids])
+
+    # -------------------------------------------------------------- the ideas forum (everyone's)
+    def list_topics(self) -> list[Topic]:
+        return [Topic.from_dict(d) for d in self._query_prefix(FORUM_PK, TOPIC_PREFIX)]
+
+    def get_topic(self, id: str) -> Optional[Topic]:
+        data = self._read(FORUM_PK, f"{TOPIC_PREFIX}{id}")
+        return Topic.from_dict(data) if data else None
+
+    def save_topic(self, topic: Topic) -> None:
+        self._put(FORUM_PK, f"{TOPIC_PREFIX}{topic.id}", topic.to_dict())
+
+    def list_posts(self, topic_id: Optional[str] = None) -> list[Post]:
+        prefix = f"{POST_PREFIX}{topic_id}#" if topic_id else POST_PREFIX
+        return [Post.from_dict(d) for d in self._query_prefix(FORUM_PK, prefix)]
+
+    def save_post(self, post: Post) -> None:
+        self._put(FORUM_PK, f"{POST_PREFIX}{post.topic_id}#{post.id}", post.to_dict())
+
+    def list_close_votes(self, topic_id: Optional[str] = None) -> list[CloseVote]:
+        prefix = f"{VOTE_PREFIX}{topic_id}#" if topic_id else VOTE_PREFIX
+        return [CloseVote.from_dict(d) for d in self._query_prefix(FORUM_PK, prefix)]
+
+    def save_close_vote(self, vote: CloseVote) -> None:
+        self._put(FORUM_PK, f"{VOTE_PREFIX}{vote.topic_id}#{vote.voter}", vote.to_dict())
+
+    def delete_close_vote(self, topic_id: str, voter: str) -> None:
+        self._delete(FORUM_PK, f"{VOTE_PREFIX}{topic_id}#{voter}")
+
+
+def _pk(owner: str) -> str:
+    return FORUM_PK if owner == FORUM_PK else f"{OWNER_PREFIX}{owner}"
 
 
 # ------------------------------------------------------------------ DynamoDB's typed values

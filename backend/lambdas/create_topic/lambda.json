@@ -1,0 +1,4 @@
+{
+  "route": "POST /forum/topics",
+  "database": "write"
+}

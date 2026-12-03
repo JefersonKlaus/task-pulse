@@ -8,6 +8,7 @@ from typing import Any, Iterable, Mapping, Optional
 
 from .domain.catalog import known_by_name, resolve
 from .domain.errors import NotFound, ValidationError
+from .domain.forum import CLOSE_VOTES, CloseVote, Post, Topic, voter_id
 from .domain.models import NOT_PAID, PAID, Company, Payment, Project, Task, cents, day, new_id, text
 from .domain.pricing import bonus, task_value
 from .ports import Dependencies
@@ -215,3 +216,36 @@ def register_payment(deps: Dependencies, owner: str, project: Project, payload: 
     deps.repo.save_tasks(owner, [replace(t, billing=NOT_PAID if t.id in not_paid else PAID, payment_id=payment.id)
                                  for t in tasks])
     return payment
+
+
+# ------------------------------------------------------------------ the ideas forum
+def topic_or_404(deps: Dependencies, id: Optional[str]) -> Topic:
+    topic = deps.repo.get_topic(id) if id else None
+    if topic is None:
+        raise NotFound("tópico não encontrado")
+    return topic
+
+
+def signed(item: Topic | Post, owner: str) -> dict[str, Any]:
+    """A topic or comment as it goes out: its author's name (and e-mail, if they chose to show it) and
+    whether it is this person's own (`mine`); never the author's login id."""
+    data = item.to_dict()
+    author = data.pop("author_id")
+    return {**data, "mine": author == owner}
+
+
+def topic_view(topic: Topic, owner: str, posts: list[Post], votes: list[CloseVote]) -> dict[str, Any]:
+    """The topic with how many comments and votes to close it has, and whether this person already voted.
+    Who voted never goes out."""
+    mine = voter_id(topic.id, owner)
+    return {**signed(topic, owner), "comments": len(posts),
+            "last_activity_at": max([topic.created_at, *(p.created_at for p in posts)]),
+            "close_votes": len(votes), "close_votes_needed": CLOSE_VOTES,
+            "voted_close": any(v.voter == mine for v in votes)}
+
+
+def topic_detail(deps: Dependencies, owner: str, topic: Topic) -> dict[str, Any]:
+    """The topic with its comments, the oldest first."""
+    posts = sorted(deps.repo.list_posts(topic.id), key=lambda p: (p.created_at, p.id))
+    return {**topic_view(topic, owner, posts, deps.repo.list_close_votes(topic.id)),
+            "posts": [signed(p, owner) for p in posts]}

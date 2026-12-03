@@ -90,7 +90,8 @@ def clock(monkeypatch):
     import importlib
     monkeypatch.setattr(application, "now", lambda: clock.now)
     for name in ("create_rule", "update_rule", "delete_rule", "create_task", "update_task", "add_task_time",
-                 "get_project", "create_project", "update_project", "list_projects"):
+                 "get_project", "create_project", "update_project", "list_projects", "create_topic", "create_post",
+                 "vote_close_topic"):
         module = importlib.import_module(f"{name}.use_case")
         if hasattr(module, "now"):
             monkeypatch.setattr(module, "now", lambda: clock.now)
